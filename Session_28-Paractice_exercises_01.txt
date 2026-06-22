@@ -1,0 +1,176 @@
+DESIGN DOCUMENT - RIKKEI EDUCATION HR SIMULATOR PRO
+
+
+1. SO DO CAU TRUC KIEN TRUC - PHAN CAP KE THUA
+
+
+                        +------------------+
+                        |  BaseEmployee    |  (Abstract Class)
+                        |------------------|
+                        | + company_name   |
+                        | + base_salary_rate|
+                        | + employee_id    |
+                        | + employee_name  |
+                        | - __working_hours|
+                        |------------------|
+                        | + working_hours  |  (property)
+                        | + calculate_salary() | (abstract)
+                        | + update_kpi()   |  (abstract)
+                        | + __add__()      |  (overloading)
+                        | + __lt__()       |  (overloading)
+                        | + validate_employee_code() | (static)
+                        | + update_base_salary_rate()| (classmethod)
+                        +------------------+
+                               /\
+                              /  \
+                             /    \
+              +-------------+      +------------------+
+              |  Lecturer   |      | AdmissionStaff   |
+              |-------------|      |------------------|
+              |+teaching_slots|    | + kpi_target     |
+              |-------------|      | + revenue_generated|
+              |+calculate_salary()|  |------------------|
+              |+update_kpi() |    | + calculate_salary()|
+              |+conduct_class()|  | + update_kpi()   |
+              +-------------+      +------------------+
+                       \              /
+                        \            /
+                    +-------------------+
+                    |  HybridManager    |  (Da ke thua)
+                    |-------------------|
+                    | (ke thua tat ca   |
+                    |  thuoc tinh tu    |
+                    |  ca 2 lop cha)    |
+                    |-------------------|
+                    | + calculate_salary()| (goi ca 2 cha)
+                    | + update_kpi()    |  (goi ca 2 cha)
+                    +-------------------+
+
+
+VAI TRO TUNG LOP
+
+- BaseEmployee  : Lop truu tuong (Abstract). Dinh nghia khung chung
+                  cho moi nhan su: ma nhan vien, ten, so gio lam viec,
+                  cac phuong thuc bat buoc phai implement.
+
+- Lecturer      : Nhan vien giang day. Mo rong BaseEmployee voi
+                  so luong ca day va phu cap giang day.
+
+- AdmissionStaff: Nhan vien tuyen sinh. Mo rong BaseEmployee voi
+                  chi tieu doanh so va hoa hong doanh so.
+
+- HybridManager : Quan ly kiem nhiem. Da ke thua tu ca Lecturer
+                  va AdmissionStaff, ket hop dac tinh cua ca 2 nhanh.
+
+
+2. BAO CAO KY THUAT
+
+
+2.1. MRO - METHOD RESOLUTION ORDER (Thu tu giai quyet xung dot)
+
+Khi Python gap mot lop su dung da ke thua nhu HybridManager,
+no can xac dinh thu tu tim kiem phuong thuc va thuoc tinh.
+Python su dung thuat toan C3 Linearization de xac dinh MRO.
+
+Thu tu MRO cua HybridManager:
+    HybridManager -> Lecturer -> AdmissionStaff -> BaseEmployee -> ABC -> object
+
+Vi du kiem tra trong Python:
+    print(HybridManager.__mro__)
+    # (<class 'HybridManager'>, <class 'Lecturer'>,
+    #  <class 'AdmissionStaff'>, <class 'BaseEmployee'>,
+    #  <class 'ABC'>, <class 'object'>)
+
+CACH PYTHON GIAI QUYET XUNG DOT
+
+    Khi goi mot phuong thuc, Python tim kiem lan luot theo MRO:
+    buoc 1 -> Tim trong HybridManager truoc.
+    buoc 2 -> Neu khong co, tim trong Lecturer.
+    buoc 3 -> Neu khong co, tim trong AdmissionStaff.
+    buoc 4 -> Neu khong co, tim trong BaseEmployee.
+    buoc 5 -> Neu khong co, tim trong ABC va object.
+
+VAI TRO CUA super() VA **kwargs TRONG DA KE THUA
+
+    Nho co super().__init__(**kwargs), chuoi khoi tao theo MRO
+    duoc dam bao. Moi lop chi xu ly tham so cua minh va chuyen
+    phan con lai cho lop tiep theo trong chuoi.
+
+    Vi du chuoi khoi tao khi tao HybridManager:
+        HybridManager.__init__(**kwargs)
+            -> Lecturer.__init__(**kwargs)
+                -> AdmissionStaff.__init__(kpi_target, **kwargs)
+                    -> BaseEmployee.__init__(employee_id, employee_name)
+
+    Nho co **kwargs, cac tham so duoc truyen xuyen suot chuoi
+    ma khong bi mat hay xung dot.
+
+
+2.2. DUCK TYPING - CO CHE TICH HOP CONG THANH TOAN
+
+DINH NGHIA
+
+    Duck Typing la mot phong cach lap trinh trong Python theo nguyen
+    tac: "Neu no di nhu vit va keu nhu vit, thi no la vit."
+    Python khong kiem tra kieu du lieu cua doi tuong ma chi kiem tra
+    doi tuong do co phuong thuc can thiet hay khong.
+
+THIET KE TRONG HE THONG
+
+    Ham giai ngan luong trung tam duoc dinh nghia nhu sau:
+
+        def execute_payroll(payment_service, employee, amount):
+            payment_service.transfer_salary(employee, amount)
+
+    Ham nay KHONG quan tam payment_service la doi tuong thuoc
+    lop nao. No chi yeu cau doi tuong do co phuong thuc
+    transfer_salary(). Neu co, no hoat dong. Neu khong, Python
+    tu dong raise AttributeError.
+
+HAI CONG THANH TOAN HIEN TAI
+
+    VietcombankCorporateService
+        + transfer_salary(employee, amount)
+
+    TechcombankCorporateService
+        + transfer_salary(employee, amount)
+
+    Ca hai deu co transfer_salary() nen deu hoat dong voi
+    execute_payroll() ma khong can quan he ke thua gi nhau.
+
+LY DO DUCK TYPING GIUP DE TICH HOP TRONG TUONG LAI
+
+    Gia su Rikkei Education muon tich hop them:
+        - Vi dien tu MoMo
+        - Ngan hang so Timo
+        - Cong thanh toan quoc te PayPal
+
+    Voi Duck Typing, lap trinh vien chi can:
+        buoc 1: Tao lop moi voi phuong thuc transfer_salary()
+        buoc 2: Truyen vao execute_payroll()
+        buoc 3: Xong.
+
+    Vi du:
+        class MoMoPaymentService:
+            def transfer_salary(self, employee, amount):
+                print(f"[MoMo] Chuyen {amount} VND den {employee.employee_name}")
+
+        execute_payroll(MoMoPaymentService(), selected_employee, salary)
+
+    KHONG can:
+        - Chinh sua BaseEmployee, Lecturer, AdmissionStaff, HybridManager
+        - Tao quan he ke thua voi lop ngan hang nao
+        - Thay doi ham execute_payroll()
+
+    Day la nguyen tac Open/Closed: mo rong khong sua doi.
+    He thong mo rong duoc ma khong can cham vao ma nguon cot loi.
+
+
+KET LUAN
+
+He thong HR Simulator su dung 3 co che OOP chinh:
+    1. Ke thua (Inheritance)   : Tai su dung code, phan cap ro rang
+    2. Da hinh (Polymorphism)  : calculate_salary(), update_kpi()
+                                 tu dong dung dung logic theo tung loai
+    3. Duck Typing             : Tich hop cong thanh toan linh hoat,
+                                 khong rang buoc kieu du lieu cung nhac
